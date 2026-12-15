@@ -9,11 +9,39 @@ public class DayFive {
 
     public static final int DISPLAY_MAX = 9999;
 
-    public int calculate(String input) {
+    public int calculatePart1(String input, int numberOfCombinations) {
+        var commands = Arrays.stream(input.split(" "))
+            .map(this::parse)
+            .toList();
+
+        return variations(commands, numberOfCombinations)
+            .map(Combination::calculate)
+            .distinct()
+            .mapToInt(Integer::intValue)
+            .sum();
+    }
+
+    private Stream<Combination> variations(List<Command> commands, int numberOfCombinations) {
+        int[] numbers = new int[numberOfCombinations];
+        return Stream.iterate(0, i -> i < Math.pow(commands.size(), numberOfCombinations), i -> i + 1)
+            .map(i -> {
+                var combination = new Combination(Arrays.stream(numbers).mapToObj(commands::get).toList());
+                for (int j = 0; j < numberOfCombinations; j++) {
+                    if (numbers[j] < commands.size() - 1) {
+                        numbers[j] += 1;
+                        break;
+                    }
+                    numbers[j] = 0;
+                }
+                return combination;
+            });
+    }
+
+    public int calculatePart2(String input) {
         return calculate(input, null);
     }
 
-    public int calculate(String input, Integer maxDepth) {
+    private int calculate(String input, Integer maxDepth) {
         var commands = Arrays.stream(input.split(" "))
             .map(this::parse)
             .toList();
