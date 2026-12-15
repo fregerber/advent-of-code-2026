@@ -5,26 +5,39 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Stream;
 
-public class DavFive {
+public class DayFive {
 
-    public int calculate(String input, int numberOfCombinations) {
-        var commands = Arrays.stream(input.split(" "))
-            .map(this::parse)
-            .toList();
-
-        return variations(commands, numberOfCombinations)
-            .map(combination -> combination.calculate(combination.commands()))
-            .distinct()
-            .mapToInt(Integer::intValue)
-            .sum();
-    }
+    public static final int DISPLAY_MAX = 9999;
 
     public int calculate(String input) {
+        return calculate(input, null);
+    }
+
+    public int calculate(String input, Integer maxDepth) {
         var commands = Arrays.stream(input.split(" "))
             .map(this::parse)
             .toList();
 
-        return calculate(input, commands.size());
+        var context = new Context(commands, maxDepth);
+        calculate(new Combination(List.of()), context);
+        return context.sum();
+    }
+
+    private void calculate(Combination combination, Context context) {
+        var result = combination.calculate();
+        if (result > DISPLAY_MAX || context.contains(result)) {
+            return;
+        }
+        context.add(result);
+
+        if (context.maxDepthReached()) {
+            return;
+        }
+        context.commands().forEach(command -> {
+            context.push();
+            calculate(combination.append(command), context);
+            context.pop();
+        });
     }
 
     private Command parse(String input) {
@@ -51,35 +64,59 @@ public class DavFive {
         return new Append(Integer.parseInt(command));
     }
 
-    private Stream<Combination> variations(List<Command> commands, int numberOfCombinations) {
-        int[] numbers = new int[numberOfCombinations];
-        return Stream.iterate(0, i -> i < Math.pow(commands.size(), numberOfCombinations), i -> i + 1)
-            .map(i -> {
-                var combination = new Combination(Arrays.stream(numbers).mapToObj(commands::get).toList());
-                for (int j = 0; j < numberOfCombinations; j++) {
-                    if (numbers[j] < commands.size() - 1) {
-                        numbers[j] += 1;
-                        break;
-                    }
-                    numbers[j] = 0;
-                }
-                return combination;
-            });
-    }
-
     private record Combination(List<Command> commands) {
 
-        public int calculate(List<Command> commands) {
+        public int calculate() {
             int value = 0;
             for (var command : commands) {
-                int result = command.execute(value);
-                boolean exceedsDigitsLimit = String.valueOf(result).length() > 4;
-                if (exceedsDigitsLimit) {
-                    return value;
-                }
-                value = result;
+                value = command.execute(value);
             }
             return value;
+        }
+
+        public Combination append(Command command) {
+            return new Combination(Stream.concat(commands.stream(), Stream.of(command)).toList());
+        }
+    }
+
+    private static class Context {
+
+        private final List<Command> commands;
+        private final Integer maxDepth;
+        private final List<Integer> results = new ArrayList<>();
+        private Integer depth = 0;
+
+        public Context(List<Command> commands, Integer maxDepth) {
+            this.commands = commands;
+            this.maxDepth = maxDepth;
+        }
+
+        public List<Command> commands() {
+            return commands;
+        }
+
+        public boolean contains(int result) {
+            return results.contains(result);
+        }
+
+        public void add(int result) {
+            results.add(result);
+        }
+
+        public int sum() {
+            return results.stream().mapToInt(Integer::intValue).sum();
+        }
+
+        public void push() {
+            depth++;
+        }
+
+        public void pop() {
+            depth--;
+        }
+
+        public boolean maxDepthReached() {
+            return maxDepth != null && depth >= maxDepth;
         }
     }
 
@@ -92,7 +129,7 @@ public class DavFive {
 
         @Override
         public int execute(int value) {
-            return Integer.parseInt(String.valueOf(value) + String.valueOf(number));
+            return Integer.parseInt(value + String.valueOf(number));
         }
     }
 

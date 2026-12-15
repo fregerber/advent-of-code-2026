@@ -16,5 +16,6 @@ dependencies {
 }
 
 tasks.test {
+    jvmArgs = listOf("-Xss2m")
     useJUnitPlatform()
 }
